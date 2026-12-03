@@ -181,7 +181,7 @@ describe("channel statistics", () => {
 
 			expect(ctx.discord.renames).toContainEqual({
 				channelId: testConfig.kv_usage_channel_id,
-				name: "Usage: 50% [##########..........]"
+				name: "Usage: 50% [||||||||||..........]"
 			});
 			expect(ctx.discord.channelMessages.map((message) => message.content)).toEqual([
 				"Cloudflare KV has used 50% of today's daily write allowance, with 50% remaining. If usage reaches 100%, the server will be unavailable until the daily reset."
@@ -209,7 +209,7 @@ describe("channel statistics", () => {
 
 			expect(ctx.discord.renames).toContainEqual({
 				channelId: testConfig.kv_usage_channel_id,
-				name: "Usage: 100% [####################]"
+				name: "Usage: 100% [||||||||||||||||||||]"
 			});
 			expect(ctx.discord.channelMessages.map((message) => message.content)).toEqual([
 				"Cloudflare KV's daily write allowance has been exhausted. The server is unavailable until the daily reset.",
