@@ -102,7 +102,7 @@ The `language` setting selects a JSON file in `lang/` for all user-facing Discor
 | `cloudflare_profiles_namespace_id` | PROFILES KV id | KV namespace that stores player profiles. |
 | `state_directory` | `data` | Where `state.json` (matches played today, rename cooldowns) and `publish-queue.json` are stored. |
 | `cache_directory` | `cache` | Where PSN tokens and cached avatars are stored. |
-| `log_level` | `info` | `debug`, `info`, `warn`, `error` or `silent`. |
+| `log_level` | `info` | `debug`, `info`, `warn`, `error` or `silent`; terminal log levels are color-coded. |
 
 ## Webhook API
 

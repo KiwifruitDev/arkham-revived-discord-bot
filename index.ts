@@ -13,9 +13,10 @@ import { createWebhookServer } from "./src/webhook-server.ts";
 
 async function main(): Promise<void> {
 	const { config, env, paths } = loadConfig();
+	const { default: chalk } = await import("chalk");
 	assertRequiredEnv(env);
 
-	const logger = createLogger(config.log_level);
+	const logger = createLogger(config.log_level, undefined, chalk);
 	logger.info("Starting Arkham: Revived Redux Discord bot");
 
 	const discord = new DiscordService({ token: env.discordBotToken, logger: logger.child("discord") });
