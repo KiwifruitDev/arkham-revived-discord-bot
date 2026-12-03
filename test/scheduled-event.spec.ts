@@ -12,6 +12,7 @@ afterEach(() => {
 
 describe("scheduled event lifecycle", () => {
 	it("resolves the active occurrence or the next occurrence in a recurrence", () => {
+		const recurrenceId = "1578319950643200000";
 		const active = {
 			id: "active",
 			recurrenceId: "series",
@@ -26,11 +27,19 @@ describe("scheduled event lifecycle", () => {
 			scheduledStartAt: new Date(endAt),
 			scheduledEndAt: new Date(endAt + 86_400_000)
 		};
+		const linkedByRecurrenceStart = {
+			id: "discord-event-id",
+			status: GuildScheduledEventStatus.Scheduled,
+			scheduledStartAt: new Date("2026-12-04T08:00:00.000Z"),
+			scheduledEndAt: new Date("2026-12-07T07:59:00.000Z"),
+			recurrenceRule: { startAt: new Date("2026-12-04T08:00:00.000Z") }
+		};
 
 		expect(findRecurringScheduledEvent([upcoming, active], "series", startAt)?.id).toBe("active");
 		expect(findRecurringScheduledEvent([upcoming], "series", startAt)?.id).toBe("upcoming");
 		expect(findRecurringScheduledEvent([upcoming], "other", startAt)).toBeNull();
 		expect(findRecurringScheduledEvent([{ ...upcoming, scheduledEndAt: new Date(startAt) }], "series", startAt)).toBeNull();
+		expect(findRecurringScheduledEvent([linkedByRecurrenceStart], recurrenceId, startAt)?.id).toBe("discord-event-id");
 	});
 
 	it("starts and completes the event at the inclusive start and end times", async () => {

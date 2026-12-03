@@ -87,7 +87,7 @@ The `language` setting selects a JSON file in `lang/` for all user-facing Discor
 | `channel_name_update_cooldown_ms` | `610000` | Minimum time between two renames of the same channel (Discord allows 2 per 10 minutes). |
 | `discord_server_id` | | Target guild id (informational). |
 | `event_id` | `1573116439097774080` | Discord scheduled event id. The bot activates and completes it at its scheduled start and end times. |
-| `recurring_event_recurrence_id` | `""` | Discord recurring event id used to find its current or next occurrence. |
+| `recurring_event_recurrence_id` | `""` | Discord recurrence snowflake (not an occurrence event id). The bot matches its timestamp to the recurring rule start, then manages the matching current or next event occurrence. |
 | `psn_npsso_owner_name` | | PSN account that owns the NPSSO cookie (informational). |
 | `match_detection_window_ms` | `10000` | Window in which players must report a stat increase. |
 | `match_detection_quiet_ms` | `3000` | Grace period after the last write before a match is posted. |

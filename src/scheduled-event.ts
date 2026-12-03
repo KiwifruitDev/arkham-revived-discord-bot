@@ -1,4 +1,4 @@
-import { GuildScheduledEventStatus } from "discord.js";
+import { GuildScheduledEventStatus, SnowflakeUtil } from "discord.js";
 import type { Logger } from "./logger.ts";
 
 const MAX_TIMEOUT_MS = 2_147_483_647;
@@ -20,6 +20,7 @@ export interface RecurringScheduledEvent {
 	scheduledEndAt: Date | null;
 	recurrenceId?: string | null;
 	recurrence_id?: string | null;
+	recurrenceRule?: { startAt: Date } | null;
 }
 
 /** Finds the active or next upcoming occurrence belonging to a configured recurring event. */
@@ -28,9 +29,15 @@ export function findRecurringScheduledEvent<T extends RecurringScheduledEvent>(
 	recurrenceId: string,
 	now = Date.now()
 ): T | null {
+	const recurrenceStartAt =
+		/^\d{17,20}$/.test(recurrenceId) ? SnowflakeUtil.timestampFrom(recurrenceId) : null;
 	const matching = Array.from(events).filter((event) => {
 		const linkedRecurrenceId = event.recurrenceId ?? event.recurrence_id;
-		return event.id === recurrenceId || linkedRecurrenceId === recurrenceId;
+		return (
+			event.id === recurrenceId ||
+			linkedRecurrenceId === recurrenceId ||
+			(recurrenceStartAt !== null && event.recurrenceRule?.startAt.getTime() === recurrenceStartAt)
+		);
 	});
 
 	const valid = matching.filter(

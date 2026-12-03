@@ -113,17 +113,7 @@ export class DiscordService {
 		try {
 			const guild = await this.client.guilds.fetch(guildId);
 			const events = await guild.scheduledEvents.fetch();
-			let event = findRecurringScheduledEvent(events.values(), recurrenceId);
-			if (!event) {
-				const directEvent = await guild.scheduledEvents.fetch(recurrenceId);
-				if (
-					directEvent.status === GuildScheduledEventStatus.Active ||
-					(directEvent.status === GuildScheduledEventStatus.Scheduled &&
-						(directEvent.scheduledEndAt?.getTime() ?? 0) > Date.now())
-				) {
-					event = directEvent;
-				}
-			}
+			const event = findRecurringScheduledEvent(events.values(), recurrenceId);
 			if (!event) {
 				this.logger.warn(`No upcoming or current scheduled event found for recurrence ${recurrenceId}`);
 				return;
