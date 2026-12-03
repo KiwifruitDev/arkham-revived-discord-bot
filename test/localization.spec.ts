@@ -13,6 +13,7 @@ describe("Discord localization", () => {
 
 		expect(config.language).toBe("en-US");
 		expect(config.strings.login_message).toContain("{username}");
+		expect(config.recurring_event_recurrence_id).toBe("1578319950643200000");
 	});
 
 	it("rejects unsafe locale identifiers and formats localized placeholders", () => {

@@ -1,6 +1,6 @@
 import { GuildScheduledEventStatus } from "discord.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { manageScheduledEvent } from "../src/scheduled-event.ts";
+import { findRecurringScheduledEvent, manageScheduledEvent } from "../src/scheduled-event.ts";
 import { silentTestLogger } from "./fakes.ts";
 
 const startAt = Date.parse("2026-11-20T00:00:00Z");
@@ -11,6 +11,28 @@ afterEach(() => {
 });
 
 describe("scheduled event lifecycle", () => {
+	it("resolves the active occurrence or the next occurrence in a recurrence", () => {
+		const active = {
+			id: "active",
+			recurrenceId: "series",
+			status: GuildScheduledEventStatus.Active,
+			scheduledStartAt: new Date(startAt),
+			scheduledEndAt: new Date(endAt)
+		};
+		const upcoming = {
+			id: "upcoming",
+			recurrence_id: "series",
+			status: GuildScheduledEventStatus.Scheduled,
+			scheduledStartAt: new Date(endAt),
+			scheduledEndAt: new Date(endAt + 86_400_000)
+		};
+
+		expect(findRecurringScheduledEvent([upcoming, active], "series", startAt)?.id).toBe("active");
+		expect(findRecurringScheduledEvent([upcoming], "series", startAt)?.id).toBe("upcoming");
+		expect(findRecurringScheduledEvent([upcoming], "other", startAt)).toBeNull();
+		expect(findRecurringScheduledEvent([{ ...upcoming, scheduledEndAt: new Date(startAt) }], "series", startAt)).toBeNull();
+	});
+
 	it("starts and completes the event at the inclusive start and end times", async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(startAt - 1);
@@ -27,6 +49,26 @@ describe("scheduled event lifecycle", () => {
 		expect(setStatus).toHaveBeenNthCalledWith(1, GuildScheduledEventStatus.Active);
 		await vi.advanceTimersByTimeAsync(endAt - startAt);
 		expect(setStatus).toHaveBeenNthCalledWith(2, GuildScheduledEventStatus.Completed);
+		stop();
+	});
+
+	it("synchronizes the next recurrence after completing an occurrence", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(startAt);
+		const setStatus = vi.fn(async (_status: GuildScheduledEventStatus.Active | GuildScheduledEventStatus.Completed) => {});
+		const onCompleted = vi.fn(async () => {});
+		const stop = await manageScheduledEvent({
+			startAt,
+			endAt,
+			status: GuildScheduledEventStatus.Active,
+			setStatus,
+			onCompleted,
+			logger: silentTestLogger
+		});
+
+		await vi.advanceTimersByTimeAsync(endAt - startAt);
+		expect(setStatus).toHaveBeenCalledWith(GuildScheduledEventStatus.Completed);
+		expect(onCompleted).toHaveBeenCalledOnce();
 		stop();
 	});
 

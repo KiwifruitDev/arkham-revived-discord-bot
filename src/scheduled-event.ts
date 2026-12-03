@@ -8,8 +8,49 @@ export interface ScheduledEventManagerOptions {
 	endAt: number;
 	status: GuildScheduledEventStatus;
 	setStatus: (status: GuildScheduledEventStatus.Active | GuildScheduledEventStatus.Completed) => Promise<void>;
+	onCompleted?: () => Promise<void>;
 	logger: Logger;
 	now?: () => number;
+}
+
+export interface RecurringScheduledEvent {
+	id: string;
+	status: GuildScheduledEventStatus;
+	scheduledStartAt: Date | null;
+	scheduledEndAt: Date | null;
+	recurrenceId?: string | null;
+	recurrence_id?: string | null;
+}
+
+/** Finds the active or next upcoming occurrence belonging to a configured recurring event. */
+export function findRecurringScheduledEvent<T extends RecurringScheduledEvent>(
+	events: Iterable<T>,
+	recurrenceId: string,
+	now = Date.now()
+): T | null {
+	const matching = Array.from(events).filter((event) => {
+		const linkedRecurrenceId = event.recurrenceId ?? event.recurrence_id;
+		return event.id === recurrenceId || linkedRecurrenceId === recurrenceId;
+	});
+
+	const valid = matching.filter(
+		(event) => event.scheduledStartAt instanceof Date && event.scheduledEndAt instanceof Date &&
+			Number.isFinite(event.scheduledStartAt.getTime()) && Number.isFinite(event.scheduledEndAt.getTime()) &&
+			event.scheduledStartAt.getTime() < event.scheduledEndAt.getTime()
+	);
+	const active = valid
+		.filter((event) => event.status === GuildScheduledEventStatus.Active)
+		.sort((left, right) => left.scheduledStartAt!.getTime() - right.scheduledStartAt!.getTime());
+	if (active.length > 0) return active[0]!;
+
+	const scheduled = valid
+		.filter(
+			(event) =>
+				event.status === GuildScheduledEventStatus.Scheduled &&
+				event.scheduledEndAt!.getTime() > now
+		)
+		.sort((left, right) => left.scheduledStartAt!.getTime() - right.scheduledStartAt!.getTime());
+	return scheduled[0] ?? null;
 }
 
 /** Applies due scheduled-event status changes and keeps timers for future transitions. */
@@ -36,6 +77,7 @@ export async function manageScheduledEvent(options: ScheduledEventManagerOptions
 		await options.setStatus(nextStatus);
 		status = nextStatus;
 		logger.info(`Scheduled event status changed to ${nextStatus === GuildScheduledEventStatus.Active ? "active" : "completed"}`);
+		if (nextStatus === GuildScheduledEventStatus.Completed) await options.onCompleted?.();
 	};
 
 	const reconcile = async (): Promise<void> => {

@@ -4,7 +4,7 @@ import type { APIEmbed, MessageCreateOptions } from "discord.js";
 import { silentLogger } from "./logger.ts";
 import type { Logger } from "./logger.ts";
 import type { PublishResult } from "./publish-queue.ts";
-import { manageScheduledEvent } from "./scheduled-event.ts";
+import { findRecurringScheduledEvent, manageScheduledEvent } from "./scheduled-event.ts";
 
 export interface AttachmentFile {
 	name: string;
@@ -43,6 +43,8 @@ export class DiscordService {
 	private readonly ownClient: boolean;
 	private readonly warnedChannels = new Set<string>();
 	private readonly scheduledEventStops = new Set<() => void>();
+	private recurringEventStop: (() => void) | undefined;
+	private recurringEventId: string | undefined;
 
 	constructor(options: DiscordServiceOptions) {
 		this.token = options.token;
@@ -66,6 +68,9 @@ export class DiscordService {
 	async destroy(): Promise<void> {
 		for (const stop of this.scheduledEventStops) stop();
 		this.scheduledEventStops.clear();
+		this.recurringEventStop?.();
+		this.recurringEventStop = undefined;
+		this.recurringEventId = undefined;
 		if (this.client.isReady()) await this.client.destroy();
 	}
 
@@ -95,6 +100,80 @@ export class DiscordService {
 		} catch (error) {
 			this.logger.error(
 				`Unable to synchronize scheduled event ${eventId}: ${error instanceof Error ? error.message : String(error)}`
+			);
+		}
+	}
+
+	/** Starts or completes the current/next occurrence in a recurring scheduled-event series. */
+	async syncRecurringScheduledEvent(guildId: string, recurrenceId: string): Promise<void> {
+		if (!guildId || !recurrenceId) {
+			this.logger.warn("Recurring event synchronization skipped: guild id or recurrence id is missing");
+			return;
+		}
+		try {
+			const guild = await this.client.guilds.fetch(guildId);
+			const events = await guild.scheduledEvents.fetch();
+			let event = findRecurringScheduledEvent(events.values(), recurrenceId);
+			if (!event) {
+				const directEvent = await guild.scheduledEvents.fetch(recurrenceId);
+				if (
+					directEvent.status === GuildScheduledEventStatus.Active ||
+					(directEvent.status === GuildScheduledEventStatus.Scheduled &&
+						(directEvent.scheduledEndAt?.getTime() ?? 0) > Date.now())
+				) {
+					event = directEvent;
+				}
+			}
+			if (!event) {
+				this.logger.warn(`No upcoming or current scheduled event found for recurrence ${recurrenceId}`);
+				return;
+			}
+			if (event.status !== GuildScheduledEventStatus.Scheduled && event.status !== GuildScheduledEventStatus.Active) {
+				this.logger.warn(`Scheduled event ${event.id} for recurrence ${recurrenceId} is not active or upcoming`);
+				return;
+			}
+			if (this.recurringEventId === event.id) return;
+
+			const startAt = event.scheduledStartAt;
+			const endAt = event.scheduledEndAt;
+			if (
+				!startAt ||
+				!endAt ||
+				!Number.isFinite(startAt.getTime()) ||
+				!Number.isFinite(endAt.getTime()) ||
+				startAt.getTime() >= endAt.getTime()
+			) {
+				this.logger.warn(`Scheduled event ${event.id} has invalid start or end times`);
+				return;
+			}
+
+			this.recurringEventStop?.();
+			this.recurringEventStop = undefined;
+			this.recurringEventId = event.id;
+
+			let stop: (() => void) | undefined;
+			stop = await manageScheduledEvent({
+				startAt: startAt.getTime(),
+				endAt: endAt.getTime(),
+				status: event.status,
+				setStatus: async (status) => {
+					await event.setStatus(status);
+				},
+				onCompleted: async () => {
+					if (stop) this.scheduledEventStops.delete(stop);
+					if (this.recurringEventId === event.id) {
+						this.recurringEventStop = undefined;
+						this.recurringEventId = undefined;
+					}
+					await this.syncRecurringScheduledEvent(guildId, recurrenceId);
+				},
+				logger: this.logger
+			});
+			this.recurringEventStop = stop;
+			this.scheduledEventStops.add(stop);
+		} catch (error) {
+			this.logger.error(
+				`Unable to synchronize recurring scheduled event ${recurrenceId}: ${error instanceof Error ? error.message : String(error)}`
 			);
 		}
 	}
