@@ -5,6 +5,14 @@ import type { BotConfig, DiscordStrings, MatchResult, ProfileUpdatePayload } fro
 
 export const embedColor = 0xb31217;
 
+export function profileUrl(username: string): string {
+	return `https://profile.playstation.com/${encodeURIComponent(username)}`;
+}
+
+export function formatProfileLink(username: string, label = username): string {
+	return `[${label}](<${profileUrl(username)}>)`;
+}
+
 export function formatWebhookDisplayName(config: BotConfig, username: string, platform: string): string {
 	return formatLocalized(config.strings.webhook_display_name, {
 		username,
@@ -14,7 +22,14 @@ export function formatWebhookDisplayName(config: BotConfig, username: string, pl
 }
 
 export function buildLoginContent(username: string, strings: DiscordStrings, platform = "ps3"): string {
-	return formatLocalized(strings.login_message, { username, platform: platform.toUpperCase() });
+	return formatLocalized(strings.login_message, { username: formatProfileLink(username), platform: platform.toUpperCase() });
+}
+
+export function buildPrestigeContent(username: string, prestigeLevel: number, strings: DiscordStrings): string {
+	return formatLocalized(strings.prestige_announcement, {
+		username: formatProfileLink(username),
+		prestige: prestigeLevel
+	});
 }
 
 /** Compact embed listing what changed on a profile, before and after. */
@@ -30,7 +45,8 @@ export function buildProfileUpdateEmbed(
 			name: formatLocalized(strings.profile_update_author, {
 				username: payload.username,
 				platform: payload.platform.toUpperCase()
-			})
+			}),
+			url: profileUrl(payload.username)
 		},
 		description: describeChanges(payload.changes, strings, language, options.limit ?? 12),
 		footer: { text: strings.profile_update_footer },
@@ -48,15 +64,19 @@ export function buildMatchEmbed(
 	options: { matchesPlayedToday: number; imageName?: string; endedAt?: number } = { matchesPlayedToday: 0 }
 ): APIEmbed {
 	const players = match.players.slice(0, 24);
-	const fields = players.map((player) => ({
-		name: player.username,
-		value: (
+	const fields = players.map((player) => {
+		const stats = (
 			player.stats.length > 0
 				? describePlayerStats(player.stats, strings, language)
 				: describePlayerDeltas(player.deltas, strings, language)
-		).slice(0, 1024),
-		inline: true
-	}));
+		);
+		const profileLink = formatProfileLink(player.username, "Profile");
+		return {
+			name: player.username,
+			value: `${stats.slice(0, 1023 - profileLink.length)}\n${profileLink}`,
+			inline: true
+		};
+	});
 	if (match.players.length > players.length) {
 		fields.push({
 			name: formatLocalized(strings.match_more_players_name, { count: match.players.length - players.length }),

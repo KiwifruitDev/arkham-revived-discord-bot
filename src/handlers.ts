@@ -4,7 +4,7 @@ import type { DiscordService } from "./discord-service.ts";
 import { silentLogger } from "./logger.ts";
 import type { Logger } from "./logger.ts";
 import type { MatchTracker } from "./match-tracker.ts";
-import { buildLoginContent, buildMatchEmbed, buildProfileUpdateEmbed, formatWebhookDisplayName } from "./messages.ts";
+import { buildLoginContent, buildMatchEmbed, buildPrestigeContent, buildProfileUpdateEmbed, formatWebhookDisplayName } from "./messages.ts";
 import { deriveStatChanges, hasStatIncrease, sumStatDeltas } from "./profile-diff.ts";
 import type { PublishQueue } from "./publish-queue.ts";
 import type { PsnService } from "./psn.ts";
@@ -73,6 +73,17 @@ export function createActivityHandlers(options: ActivityHandlerOptions): Activit
 	}
 
 	async function announceProfileUpdate(payload: ProfileUpdatePayload): Promise<void> {
+		for (const change of payload.changes) {
+			if ((change.path.split(".").pop() ?? change.path) !== "PrestigeLevel") continue;
+			if (typeof change.before !== "number" || typeof change.after !== "number" || change.after <= change.before) continue;
+
+			await discord.sendWebhookMessage(env.discordWebhookUrl, {
+				username: formatWebhookDisplayName(config, payload.username, payload.platform),
+				avatarUrl: await avatarUrlFor(payload.username),
+				content: buildPrestigeContent(payload.username, change.after, config.strings)
+			});
+		}
+
 		const statChanges = deriveStatChanges(payload.changes, config.strings);
 		const deltas = sumStatDeltas(statChanges);
 		if (hasStatIncrease(deltas)) {

@@ -3,6 +3,7 @@ export type LogLevel = "debug" | "info" | "warn" | "error" | "silent";
 export interface DiscordStrings {
 	webhook_display_name: string;
 	login_message: string;
+	prestige_announcement: string;
 	profile_update_author: string;
 	profile_update_footer: string;
 	match_title: string;

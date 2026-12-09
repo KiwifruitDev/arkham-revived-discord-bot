@@ -1,6 +1,7 @@
 {
   "webhook_display_name": "{username} ({platform})",
   "login_message": "**{username}** ({platform}) has logged in to Arkham: Revived Redux.",
+  "prestige_announcement": "🏆 {username} reached Prestige {prestige}.",
   "profile_update_author": "{username} • {platform} profile updated",
   "profile_update_footer": "Arkham: Revived profile activity",
   "match_title": "Match Result",

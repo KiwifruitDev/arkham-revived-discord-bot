@@ -5,6 +5,7 @@ import type { DiscordStrings } from "./types.ts";
 const stringKeys: Array<keyof Omit<DiscordStrings, "delta_labels" | "stat_labels">> = [
 	"webhook_display_name",
 	"login_message",
+	"prestige_announcement",
 	"profile_update_author",
 	"profile_update_footer",
 	"match_title",

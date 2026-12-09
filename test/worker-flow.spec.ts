@@ -121,7 +121,7 @@ describe("cloudflare worker flow", () => {
 		expect(harness.discord.webhookMessages).toHaveLength(1);
 		const message = harness.discord.webhookMessages[0];
 		expect(message.username).toBe("KiwifruitDev (PS3)");
-		expect(message.content).toBe("**KiwifruitDev** (PS3) has logged in to Arkham: Revived Redux.");
+		expect(message.content).toBe("**[KiwifruitDev](<https://profile.playstation.com/KiwifruitDev>)** (PS3) has logged in to Arkham: Revived Redux.");
 		expect(message.avatarUrl).toContain("KiwifruitDev");
 		expect(message.webhookUrl).toBe(testEnv.discordWebhookUrl);
 		expect(message.embeds ?? []).toHaveLength(0);
@@ -154,6 +154,7 @@ describe("cloudflare worker flow", () => {
 		expect(embed?.description).toContain("**Account XP Level**: 28 -> 29");
 		expect(embed?.description).toContain("**Hero Kills On Elites**: 12 -> 15");
 		expect(embed?.description).toContain("**Map Round Win Chemplant Hero**: No -> Yes");
+		expect(embed?.author?.url).toBe("https://profile.playstation.com/KiwifruitDev");
 		expect(embed?.thumbnail?.url).toContain("KiwifruitDev");
 		expect(harness.discord.published).toHaveLength(1);
 	});
@@ -180,10 +181,12 @@ describe("cloudflare worker flow", () => {
 		expect(hermitField?.value).toContain("**Account Level**: +1 (total 29)");
 		expect(hermitField?.value).toContain("**Hero Kills**: +3 (total 15)");
 		expect(hermitField?.value).toContain("**Gang Kills**: +1 (total 4)");
+		expect(hermitField?.value).toContain("[Profile](<https://profile.playstation.com/KiwifruitDev>)");
 
 		const donkeyField = (message.embeds?.[0]?.fields ?? []).find((field) => field.name === "BATTLE-DONKEY");
 		expect(donkeyField?.value).toContain("**Account XP**: +110 (total 910)");
 		expect(donkeyField?.value).toContain("**Bane Level**: +1 (total 13)");
+		expect(donkeyField?.value).toContain("[Profile](<https://profile.playstation.com/BATTLE-DONKEY>)");
 
 		expect(message.embeds?.[0]?.thumbnail?.url).toBe("attachment://match-result.png");
 
@@ -230,6 +233,39 @@ describe("cloudflare worker flow", () => {
 		});
 		expect(harness.tracker.pendingEvents).toBe(0);
 		expect(harness.discord.webhookMessages).toHaveLength(1);
+	});
+
+	it("announces increased prestige even when regular profile updates are disabled", async () => {
+		const handlers = createActivityHandlers({
+			config: { ...testConfig, send_profile_updates: false },
+			env: testEnv,
+			discord: harness.discord as never,
+			psn: harness.psn as never,
+			state: harness.state,
+			tracker: harness.tracker,
+			stats: harness.stats as never,
+			publisher: { enqueue: async () => {} }
+		});
+
+		await handlers.onPayload({
+			...profileUpdatePayload,
+			changes: [{ path: "PrestigeLevel", before: 2, after: 3 }]
+		});
+
+		expect(harness.discord.webhookMessages).toHaveLength(1);
+		expect(harness.discord.webhookMessages[0].content).toBe(
+			"🏆 [KiwifruitDev](<https://profile.playstation.com/KiwifruitDev>) reached Prestige 3."
+		);
+	});
+
+	it("does not announce prestige when its level stays the same or decreases", async () => {
+		await harness.post({
+			...profileUpdatePayload,
+			changes: [{ path: "data.PrestigeLevel", before: 3, after: 2 }]
+		});
+
+		expect(harness.discord.webhookMessages).toHaveLength(1);
+		expect(harness.discord.webhookMessages[0].content).toBeUndefined();
 	});
 
 	it("refreshes KV usage after each successful profile write webhook", async () => {
